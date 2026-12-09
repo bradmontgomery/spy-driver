@@ -2,9 +2,18 @@ name: Release builds
 
 # Build standalone Windows and macOS versions of the game whenever a GitHub
 # release is published, and attach them to that release.
+#
+# It can also be run by hand from the Actions tab (or with
+# `gh workflow run release.yml -f tag=v0.2.0`) to rebuild an existing release.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and upload to (e.g. v0.2.0)
+        required: true
+        type: string
 
 permissions:
   contents: write # needed to upload release assets
@@ -25,11 +34,17 @@ jobs:
       run:
         shell: bash
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
 
     steps:
-      - uses: actions/checkout@v5
+      # This repo uses git's SHA-256 object format, which actions/checkout
+      # can't fetch, so clone the release tag directly. git detects the
+      # object format from the remote.
+      - name: Check out release tag
+        run: |
+          gh repo clone "${{ github.repository }}" . -- \
+            --depth 1 --branch "$TAG" -c advice.detachedHead=false
 
       - uses: astral-sh/setup-uv@v6
 
