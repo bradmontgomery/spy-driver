@@ -1,1 +1,19 @@
 # spy-driver
+
+A simple Spy Hunter style driving game built with pygame.
+
+## Setup
+
+Requires [uv](https://docs.astral.sh/uv/). Python 3.13 is pinned in `.python-version`.
+
+```bash
+uv sync
+```
+
+## Run
+
+```bash
+uv run spy-driver
+```
+
+Controls: arrow keys to drive, space to shoot, R to restart, M to mute.
