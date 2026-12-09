@@ -18,12 +18,24 @@ M to mute.
 
 import random
 from array import array
+from pathlib import Path
 
 import pygame
 
 WIDTH, HEIGHT = 400, 600
 ROAD = pygame.Rect(60, 0, 280, HEIGHT)
 SAMPLE_RATE = 22050
+
+SPRITE_SHEET = Path(__file__).parent / "assets" / "sprites.svg"
+# name: (x, y, width, height) region of the sprite sheet.
+# Keep in sync with the table at the top of sprites.svg.
+SPRITES = {
+    "player": (0, 0, 30, 50),
+    "enemy": (30, 0, 30, 50),
+    "civilian": (60, 0, 30, 50),
+    "obstacle": (90, 0, 40, 20),
+    "powerup": (130, 0, 20, 20),
+}
 
 # kind: (color, width, height, speed, spawn weight)
 KINDS = {
@@ -85,6 +97,16 @@ def make_effects():
         "penalty": make_sound(tone(200, 80, 0.4)),
         "powerup": make_sound(jingle),
     }
+
+
+def load_sprites():
+    """Cut the sprite sheet into one surface per sprite name.
+
+    Call after the display is set up, so the images can be converted to the
+    window's pixel format.
+    """
+    sheet = pygame.image.load(SPRITE_SHEET).convert_alpha()
+    return {name: sheet.subsurface(area) for name, area in SPRITES.items()}
 
 
 def new_game():
@@ -170,7 +192,17 @@ def update(game, keys):
         game["score"] += 10  # points for surviving
 
 
-def draw(window, font, game):
+def blit_sprite(window, sprites, name, rect, color):
+    """Draw a sprite centred on rect, or a plain rectangle if it's missing."""
+    image = sprites.get(name)
+    if image is not None:
+        window.blit(image, image.get_rect(center=rect.center))
+    else:
+        pygame.draw.rect(window, color, rect)
+
+
+def draw(window, font, game, sprites=None):
+    sprites = sprites or {}
     window.fill((50, 130, 50))  # grass
     pygame.draw.rect(window, (100, 100, 100), ROAD)
     # Dashed center line, scrolling to give a sense of speed.
@@ -178,11 +210,11 @@ def draw(window, font, game):
         pygame.draw.rect(window, (255, 255, 255), (WIDTH // 2 - 3, y, 6, 30))
 
     for kind, rect in game["things"]:
-        pygame.draw.rect(window, KINDS[kind][0], rect)
+        blit_sprite(window, sprites, kind, rect, KINDS[kind][0])
     for bullet in game["bullets"]:
         pygame.draw.rect(window, (255, 240, 0), bullet)
     if game["safe"] // 5 % 2 == 0:  # blink while invincible
-        pygame.draw.rect(window, (255, 255, 255), game["player"])
+        blit_sprite(window, sprites, "player", game["player"], (255, 255, 255))
 
     hud = f"Score: {game['score']}   Lives: {game['lives']}"
     window.blit(font.render(hud, True, (255, 255, 255)), (10, 10))
@@ -198,6 +230,7 @@ def main():
     pygame.display.set_caption("Spy Hunter")
     clock = pygame.time.Clock()
     font = pygame.font.Font(None, 32)
+    sprites = load_sprites()
     game = new_game()
 
     # Play silently if there's no audio device.
@@ -236,7 +269,7 @@ def main():
         if music:
             music.set_volume(0 if muted or game["lives"] <= 0 else 1)
 
-        draw(window, font, game)
+        draw(window, font, game, sprites)
         pygame.display.update()
         clock.tick(60)
     pygame.quit()

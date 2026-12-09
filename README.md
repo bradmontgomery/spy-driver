@@ -29,4 +29,4 @@ Silicon) and attaches both to the release. The builds are unsigned, so Windows
 SmartScreen and macOS Gatekeeper will warn on first launch (on macOS,
 right-click the app and choose Open).
 
-To build locally: `uv run pyinstaller --windowed --name "Spy Driver" --paths src src/spy_driver/__main__.py`
+To build locally: `uv run pyinstaller --windowed --name "Spy Driver" --paths src --add-data "src/spy_driver/assets:spy_driver/assets" src/spy_driver/__main__.py`
