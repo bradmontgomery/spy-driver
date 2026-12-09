@@ -20,3 +20,13 @@ Controls: arrow keys to drive, space to shoot, R to restart, M to mute.
 
 - Avoid or destory the red, blue vehicles and black walls.
 - Pickup up green blocks for more life.
+
+## Releases
+
+Publishing a GitHub release runs `.github/workflows/release.yml`, which uses
+PyInstaller to build a standalone Windows `.exe` and a macOS `.dmg` (Apple
+Silicon) and attaches both to the release. The builds are unsigned, so Windows
+SmartScreen and macOS Gatekeeper will warn on first launch (on macOS,
+right-click the app and choose Open).
+
+To build locally: `uv run pyinstaller --windowed --name "Spy Driver" --paths src src/spy_driver/__main__.py`

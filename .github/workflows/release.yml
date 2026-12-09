@@ -1,0 +1,59 @@
+name: Release builds
+
+# Build standalone Windows and macOS versions of the game whenever a GitHub
+# release is published, and attach them to that release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write # needed to upload release assets
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            runner: windows-latest
+          - os: macos
+            runner: macos-latest # Apple Silicon (arm64)
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Python and dependencies
+        run: uv sync --locked
+
+      - name: Build Windows executable
+        if: matrix.os == 'windows'
+        run: |
+          uv run pyinstaller --noconfirm --onefile --windowed \
+            --name spy-driver --paths src src/spy_driver/__main__.py
+          mkdir -p release
+          cp dist/spy-driver.exe "release/spy-driver-${TAG}-windows.exe"
+
+      - name: Build macOS disk image
+        if: matrix.os == 'macos'
+        run: |
+          uv run pyinstaller --noconfirm --windowed \
+            --name "Spy Driver" --paths src src/spy_driver/__main__.py
+          mkdir -p dmg release
+          cp -R "dist/Spy Driver.app" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Spy Driver" -srcfolder dmg -ov -format UDZO \
+            "release/spy-driver-${TAG}-macos.dmg"
+
+      - name: Upload to release
+        run: gh release upload "$TAG" release/* --clobber
