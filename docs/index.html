@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPY DRIVER</title>
+  <meta name="description" content="Spy Driver: a tiny top-down arcade driving game written in Python with pygame.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07060f;
+      --panel: #120f24;
+      --ink: #e8e6ff;
+      --dim: #8a86b3;
+      --neon: #39ff88;
+      --hot: #ff3b6b;
+      --sun: #ffd23f;
+      --sky: #3ba7ff;
+      --grass: #327f32;
+      --road: #4a4a4a;
+      --px: 4px;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at top, #1d1740 0%, transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "VT323", ui-monospace, monospace;
+      font-size: 24px;
+      line-height: 1.35;
+      min-height: 100vh;
+    }
+    /* CRT scanlines + vignette */
+    body::before, body::after {
+      content: "";
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    body::before {
+      background: repeating-linear-gradient(
+        to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.28) 3px);
+    }
+    body::after {
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%);
+    }
+
+    .wrap { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+
+    h1, h2, .pixel {
+      font-family: "Press Start 2P", ui-monospace, monospace;
+      font-weight: 400;
+      letter-spacing: .04em;
+    }
+
+    /* ---------- title screen ---------- */
+    header { text-align: center; padding: 24px 0 8px; }
+    .insert {
+      font-family: "Press Start 2P", monospace;
+      font-size: 11px; color: var(--sun);
+      margin: 0 0 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 9vw, 72px);
+      line-height: 1.1;
+      color: var(--hot);
+      text-shadow:
+        4px 4px 0 var(--sun),
+        8px 8px 0 #5b1030,
+        0 0 24px rgba(255,59,107,.6);
+    }
+    .tagline { color: var(--neon); margin: 22px 0 6px; font-size: 26px; text-shadow: 0 0 8px rgba(57,255,136,.6); }
+    .blink { animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .hiscore {
+      display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-family: "Press Start 2P", monospace; font-size: 11px;
+      color: var(--dim); border-bottom: 4px dotted #2a2550; padding: 0 0 14px; margin-bottom: 28px;
+    }
+    .hiscore b { color: var(--ink); font-weight: 400; }
+
+    /* ---------- attract-mode road ---------- */
+    .road-scene {
+      position: relative;
+      height: 260px;
+      margin: 0 auto 36px;
+      max-width: 400px;
+      background: var(--grass);
+      border: var(--px) solid var(--ink);
+      box-shadow: 8px 8px 0 #000, 0 0 0 var(--px) var(--bg), 0 0 40px rgba(59,167,255,.25);
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+    .road {
+      position: absolute; top: 0; bottom: 0; left: 15%; right: 15%;
+      background: var(--road);
+      border-left: 6px solid #ddd; border-right: 6px solid #ddd;
+    }
+    .road::after {
+      content: ""; position: absolute; left: 50%; top: -60px; bottom: 0;
+      width: 6px; margin-left: -3px;
+      background: repeating-linear-gradient(to bottom, #fff 0 30px, transparent 30px 60px);
+      animation: scroll .5s linear infinite;
+    }
+    @keyframes scroll { to { transform: translateY(60px); } }
+
+    .sprite { position: absolute; display: block; }
+    .player { left: 50%; bottom: 22px; margin-left: -15px; animation: weave 3s ease-in-out infinite; }
+    @keyframes weave { 0%,100% { transform: translateX(-34px); } 50% { transform: translateX(34px); } }
+    .foe   { left: 27%; top: -60px; animation: fall 2.6s linear infinite; }
+    .civ   { left: 62%; top: -60px; animation: fall 3.4s linear infinite 1.2s; }
+    .pwr   { left: 44%; top: -30px; animation: fall 2.2s linear infinite .6s; }
+    @keyframes fall { to { top: 280px; } }
+    .bullet {
+      position: absolute; left: 50%; bottom: 76px; width: 4px; height: 10px; margin-left: -2px;
+      background: var(--sun); box-shadow: 0 0 6px var(--sun);
+      animation: shoot .9s linear infinite, weave 3s ease-in-out infinite;
+    }
+    @keyframes shoot { from { bottom: 76px; opacity: 1; } to { bottom: 260px; opacity: .2; } }
+
+    .hud {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 2;
+      display: flex; justify-content: space-between;
+      font-family: "Press Start 2P", monospace; font-size: 9px; color: #fff;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    /* ---------- panels ---------- */
+    section {
+      background: var(--panel);
+      border: var(--px) solid #2f2a5c;
+      box-shadow: 6px 6px 0 #000;
+      padding: 22px 22px 18px;
+      margin: 0 0 28px;
+    }
+    h2 {
+      font-size: 15px;
+      color: var(--sun);
+      margin: 0 0 18px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    h2 .stage { color: var(--bg); background: var(--sun); padding: 6px 8px; font-size: 10px; }
+    p { margin: 0 0 14px; }
+    a { color: var(--sky); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    a:hover { color: var(--neon); }
+    strong { color: var(--neon); font-weight: 400; }
+
+    .legend { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .legend li { display: flex; align-items: center; gap: 12px; }
+    .swatch { width: 22px; height: 22px; flex: none; border: 3px solid #000; box-shadow: 2px 2px 0 #000; }
+    .swatch.tall { height: 30px; width: 18px; }
+    .swatch.wide { width: 28px; height: 14px; }
+    .swatch.sm { width: 16px; height: 16px; }
+
+    .controls { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; margin: 0; }
+    .controls dt { margin: 0; }
+    .controls dd { margin: 0; }
+    kbd {
+      display: inline-block; min-width: 34px; text-align: center;
+      font-family: "Press Start 2P", monospace; font-size: 10px;
+      color: var(--bg); background: var(--ink);
+      padding: 7px 8px 6px;
+      border-bottom: 4px solid var(--dim);
+      margin-right: 4px;
+    }
+
+    ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+    ol.steps li { counter-increment: s; margin: 0 0 18px; }
+    ol.steps li::before {
+      content: counter(s) "UP";
+      font-family: "Press Start 2P", monospace; font-size: 10px;
+      color: var(--hot); margin-right: 10px;
+    }
+    pre {
+      margin: 8px 0 0;
+      background: #000;
+      color: var(--neon);
+      border: 3px solid #2f2a5c;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: "VT323", monospace; font-size: 22px;
+      text-shadow: 0 0 6px rgba(57,255,136,.5);
+    }
+    pre::before { content: "> "; color: var(--dim); }
+    code { font-family: "VT323", monospace; color: var(--sun); }
+    pre code { color: inherit; }
+
+    footer { text-align: center; color: var(--dim); font-size: 20px; margin-top: 40px; }
+    footer .pixel { font-size: 10px; color: var(--hot); display: block; margin-bottom: 10px; }
+
+    @media (max-width: 520px) {
+      body { font-size: 21px; }
+      section { padding: 18px 14px 14px; }
+      h2 { font-size: 12px; }
+      .road-scene { height: 220px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; }
+      .foe { top: 40px; } .civ { top: 110px; } .pwr { top: 70px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="insert blink">INSERT COIN</p>
+      <h1>SPY<br>DRIVER</h1>
+      <p class="tagline">Top-down arcade road combat in a single Python file.</p>
+    </header>
+
+    <div class="hiscore">
+      <span>1UP <b>000000</b></span>
+      <span>HI-SCORE <b>010000</b></span>
+      <span>CREDIT <b>01</b></span>
+    </div>
+
+    <!-- attract mode -->
+    <div class="road-scene" role="img" aria-label="Animated preview: a white player car weaves along a grey road firing yellow shots while red, blue and green blocks scroll toward it.">
+      <div class="hud"><span>SCORE 1250</span><span>LIVES 3</span></div>
+      <div class="road"></div>
+      <svg class="sprite foe" width="30" height="50" viewBox="0 0 6 10" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="4" height="10" fill="#dc2828"/><rect x="0" y="1" width="1" height="2" fill="#111"/><rect x="5" y="1" width="1" height="2" fill="#111"/><rect x="0" y="7" width="1" height="2" fill="#111"/><rect x="5" y="7" width="1" height="2" fill="#111"/><rect x="2" y="6" width="2" height="2" fill="#2a0b0b"/>
+      </svg>
+      <svg class="sprite civ" width="30" height="50" viewBox="0 0 6 10" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="4" height="10" fill="#2864e6"/><rect x="0" y="1" width="1" height="2" fill="#111"/><rect x="5" y="1" width="1" height="2" fill="#111"/><rect x="0" y="7" width="1" height="2" fill="#111"/><rect x="5" y="7" width="1" height="2" fill="#111"/><rect x="2" y="6" width="2" height="2" fill="#bfe0ff"/>
+      </svg>
+      <svg class="sprite pwr" width="20" height="20" viewBox="0 0 5 5" shape-rendering="crispEdges">
+        <rect width="5" height="5" fill="#28dc50"/><rect x="2" y="1" width="1" height="3" fill="#fff"/><rect x="1" y="2" width="3" height="1" fill="#fff"/>
+      </svg>
+      <span class="bullet"></span>
+      <svg class="sprite player" width="30" height="50" viewBox="0 0 6 10" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="4" height="10" fill="#fff"/><rect x="0" y="1" width="1" height="2" fill="#111"/><rect x="5" y="1" width="1" height="2" fill="#111"/><rect x="0" y="7" width="1" height="2" fill="#111"/><rect x="5" y="7" width="1" height="2" fill="#111"/><rect x="2" y="2" width="2" height="2" fill="#3ba7ff"/><rect x="2" y="0" width="2" height="1" fill="#ffd23f"/>
+      </svg>
+    </div>
+
+    <section id="about">
+      <h2><span class="stage">STAGE 1</span> THE MISSION</h2>
+      <p>
+        <strong>Spy Driver</strong> is a tiny vertical-scrolling driving shooter in the spirit of
+        the 1980s arcade cabinets. You pilot an armed interceptor up an endless highway, blasting
+        enemy agents, sparing innocent motorists and dodging debris. Stay on the asphalt:
+        running onto the grass costs you a life.
+      </p>
+      <p>
+        Everything is drawn with plain rectangles, and every sound effect and the looping
+        bass-line soundtrack is synthesized in code at startup. No asset files needed.
+      </p>
+      <ul class="legend">
+        <li><span class="swatch tall" style="background:#dc2828"></span> <span><b style="color:#ff6b6b;font-weight:400">RED</b> enemy: shoot for +100</span></li>
+        <li><span class="swatch tall" style="background:#2864e6"></span> <span><b style="color:#7aa8ff;font-weight:400">BLUE</b> civilian: hit one, lose 200</span></li>
+        <li><span class="swatch wide" style="background:#141414;border-color:#555"></span> <span><b style="color:#bbb;font-weight:400">BLACK</b> obstacle: dodge it</span></li>
+        <li><span class="swatch sm" style="background:#28dc50"></span> <span><b style="color:var(--neon);font-weight:400">GREEN</b> power-up: extra life</span></li>
+      </ul>
+      <p style="margin-top:16px">
+        You start with <strong>3 lives</strong> and earn a trickle of bonus points just for staying
+        alive. After a crash your car blinks and is briefly invincible.
+      </p>
+    </section>
+
+    <section id="controls">
+      <h2><span class="stage">STAGE 2</span> CONTROLS</h2>
+      <dl class="controls">
+        <dt><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd></dt><dd>Drive</dd>
+        <dt><kbd>SPACE</kbd></dt><dd>Fire</dd>
+        <dt><kbd>R</kbd></dt><dd>Restart</dd>
+        <dt><kbd>M</kbd></dt><dd>Mute sound</dd>
+      </dl>
+    </section>
+
+    <section id="install">
+      <h2><span class="stage">STAGE 3</span> INSTALL &amp; RUN</h2>
+      <p>
+        You need <a href="https://docs.astral.sh/uv/">uv</a>. It fetches Python 3.13
+        (pinned in <code>.python-version</code>) and pygame for you.
+      </p>
+      <ol class="steps">
+        <li>Grab the source:
+          <pre><code>git clone https://github.com/bradmontgomery/spy-driver.git
+cd spy-driver</code></pre>
+        </li>
+        <li>Install dependencies:
+          <pre><code>uv sync</code></pre>
+        </li>
+        <li>Start your engine:
+          <pre><code>uv run spy-driver</code></pre>
+          <p style="margin:10px 0 0">Or run it as a module with <code>uv run python -m spy_driver</code>.</p>
+        </li>
+      </ol>
+      <p>No sound card? No problem. The game runs silently if no audio device is available.</p>
+    </section>
+
+    <footer>
+      <span class="pixel blink">GAME OVER &middot; PRESS R</span>
+      Made with Python &amp; <a href="https://www.pygame.org/">pygame</a> &middot;
+      <a href="https://github.com/bradmontgomery/spy-driver">source on GitHub</a>
+    </footer>
+  </div>
+</body>
+</html>
