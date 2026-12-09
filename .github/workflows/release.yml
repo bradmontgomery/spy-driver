@@ -46,7 +46,8 @@ jobs:
           gh repo clone "${{ github.repository }}" . -- \
             --depth 1 --branch "$TAG" -c advice.detachedHead=false
 
-      - uses: astral-sh/setup-uv@v6
+      # setup-uv no longer publishes major tags (v8+), so pin an exact release.
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install Python and dependencies
         run: uv sync --locked
