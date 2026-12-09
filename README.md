@@ -17,3 +17,6 @@ uv run spy-driver
 ```
 
 Controls: arrow keys to drive, space to shoot, R to restart, M to mute.
+
+- Avoid or destory the red, blue vehicles and black walls.
+- Pickup up green blocks for more life.

@@ -1,7 +1,7 @@
 [project]
 name = "spy-driver"
 version = "0.1.0"
-description = "Add your description here"
+description = "Spy Driver."
 readme = "README.md"
 authors = [
     { name = "Brad Montgomery", email = "brad@bradmontgomery.net" }
